@@ -1,0 +1,62 @@
+---
+title: ComfyUI 源码拆解
+description: 从节点图到张量运算，系统拆解 ComfyUI 0.31.0。
+theme:
+  layout: full
+  toc: false
+  sidebar: false
+  pagination: false
+---
+
+<Hero />
+
+<StatGrid items={[
+  { value: '739', label: 'Python 源文件' },
+  { value: '254,241', label: 'Python 代码行' },
+  { value: '1,197', label: '测试函数' },
+  { value: '7d11ec3', label: '固定源码提交' }
+]} />
+
+## 一张图先看懂全局
+
+```mermaid
+flowchart LR
+    UI["浏览器工作流"] -->|Export API / POST prompt| S["PromptServer"]
+    S --> V["validate_prompt"]
+    V --> Q["PromptQueue\n优先级堆"]
+    Q --> E["PromptExecutor"]
+    E --> D["ExecutionList\n动态拓扑调度"]
+    D --> C["CacheSet\n输入签名缓存"]
+    D --> N["节点 execute"]
+    N --> P["ModelPatcher\n权重与显存"]
+    P --> K["KSampler / CFGGuider"]
+    K --> W["WebSocket\n进度与预览"]
+    N --> O["输出 / 资产 / 历史"]
+```
+
+ComfyUI 的核心并不是“把节点从左到右跑一遍”。它更像一个面向生成式模型的、小型而动态的数据流运行时：服务端先验证一份 API Prompt，再从输出节点反向建立依赖，只执行真正需要的部分；运行过程中，节点还能声明懒输入、挂起异步任务，甚至返回一张新的子图。
+
+这套文档沿着真实请求往下走，不按目录逐个念文件。每章都回答五件事：**它解决什么问题、数据怎样流动、源码从哪里进出、为什么这样设计、你能把什么带回自己的系统。**
+
+## 四条主线
+
+<ChapterGrid items={[
+  { href: '/architecture/overview/', number: 'Ⅰ', title: '系统骨架', description: '启动顺序、HTTP/WebSocket 边界、Prompt 与 Workflow 的差别。', accent: '#8b5cf6' },
+  { href: '/execution/validation/', number: 'Ⅱ', title: '执行引擎', description: '验证、动态拓扑、懒执行、异步挂起、运行时子图和缓存。', accent: '#38bdf8' },
+  { href: '/inference/model-loading/', number: 'Ⅲ', title: '模型与采样', description: '权重识别、ModelPatcher、显存预算、CFG 与采样循环。', accent: '#22c55e' },
+  { href: '/extension/node-protocol/', number: 'Ⅳ', title: '扩展与边界', description: 'V1/V3 节点协议、自定义节点加载、文件安全与持久化。', accent: '#f59e0b' }
+]} />
+
+## 这份拆解基于什么
+
+- 本地源码版本：`0.31.0`
+- 上游提交：`7d11ec31cb700d881fdf2d73731ecde0093b9540`
+- 提交时间：2026-08-10 07:13:24 UTC
+- 所有“源码定位”链接都固定到这一提交，而不是会漂移的 `master`
+- 代码规模与测试数量来自该快照的本地静态统计
+
+文档不会把前端仓库的行为假装成后端事实，也不会把可选的 Assets、Dynamic VRAM 或 Partner API 节点写成无条件启用。碰到版本性设计时，会明确标出“默认路径”“可选路径”和“兼容层”。
+
+## 推荐入口
+
+第一次读，先看[阅读路线](/guide/reading-path/)；只想定位代码，直接打开[源码地图](/appendix/source-map/)；正在写自定义节点，则从[V1 / V3 节点协议](/extension/node-protocol/)开始。

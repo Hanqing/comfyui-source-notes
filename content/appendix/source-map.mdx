@@ -1,0 +1,144 @@
+---
+title: B · 源码地图
+description: 按问题组织的文件、类、函数和固定提交链接索引。
+---
+
+# B · 源码地图
+
+所有链接固定到提交 `7d11ec31cb700d881fdf2d73731ecde0093b9540`。行号是阅读入口，不表示整个行为只存在于这一段。
+
+## 项目规模
+
+| 区域 | Python 文件 | Python 行数 | 主要职责 |
+|---|---:|---:|---|
+| `comfy/` | 284 | 109,673 | 模型、采样、设备、张量与格式核心 |
+| `comfy_api_nodes/` | 84 | 50,054 | Partner / 远端 API nodes |
+| `comfy_extras/` | 136 | 40,855 | 内建扩展节点与模型能力 |
+| `app/` | 36 | 9,954 | DB、用户、Assets、Managers |
+| `comfy_api/` | 36 | 6,562 | V3 节点与内部 API 协议 |
+| `comfy_execution/` | 9 | 2,305 | 动态图、缓存、进度、执行辅助 |
+| `api_server/` | 7 | 180 | 内部 API server 辅助 |
+| `tests*` | 114 | 25,574 | 执行、单元、推理、安全与资产测试 |
+| **总计** | **739** | **254,241** | 当前快照静态统计 |
+
+## 顶层入口
+
+| 问题 | 源码入口 |
+|---|---|
+| 进程怎样启动？ | <SourceRef file="main.py" lines="501-593" note="start_comfyui 与直接入口" /> |
+| worker 怎样循环？ | <SourceRef file="main.py" lines="329-424" note="prompt_worker" /> |
+| 进度怎样接服务？ | <SourceRef file="main.py" lines="435-464" note="global progress hook" /> |
+| Server 怎样构造？ | <SourceRef file="server.py" lines="215-327" note="PromptServer + WebSocket" /> |
+| Prompt 怎样入队？ | <SourceRef file="server.py" lines="1072-1144" note="POST /prompt" /> |
+| 路由怎样汇总？ | <SourceRef file="server.py" lines="1220-1281" note="add_routes" /> |
+
+## 执行引擎
+
+| 对象 / 函数 | 角色 | 源码 |
+|---|---|---|
+| `validate_prompt` / `validate_inputs` | 结构、类型、值、环、输出根 | <SourceRef file="execution.py" lines="846-1247" /> |
+| `PromptQueue` | waiting/running/history/flags | <SourceRef file="execution.py" lines="1251-1411" /> |
+| `PromptExecutor.execute_async` | 请求级执行生命周期 | <SourceRef file="execution.py" lines="730-844" /> |
+| `execute` | 单节点状态机 | <SourceRef file="execution.py" lines="438-662" /> |
+| `get_input_data` | 链接、常量、hidden、V3 输入 | <SourceRef file="execution.py" lines="159-227" /> |
+| `_async_map_node_over_list` | list / V1 / V3 / async 调用 | <SourceRef file="execution.py" lines="243-319" /> |
+| `get_output_from_returns` | result/UI/expand/blocker 归一 | <SourceRef file="execution.py" lines="351-414" /> |
+| `DynamicPrompt` | 原始与临时节点统一视图 | <SourceRef file="comfy_execution/graph.py" lines="21-62" /> |
+| `TopologicalSort` | 动态依赖基础结构 | <SourceRef file="comfy_execution/graph.py" lines="106-191" /> |
+| `ExecutionList` | stage/unstage/complete 与启发式 | <SourceRef file="comfy_execution/graph.py" lines="193-342" /> |
+| `GraphBuilder` | 运行时子图构建与序列化 | <SourceRef file="comfy_execution/graph_utils.py" lines="13-114" /> |
+| `ExecutionBlocker` | 领域级阻断值 | <SourceRef file="comfy_execution/graph_utils.py" lines="140-155" /> |
+
+## 缓存
+
+| 对象 | 读什么 | 源码 |
+|---|---|---|
+| `IsChangedCache` | V1/V3 外部状态 fingerprint | <SourceRef file="execution.py" lines="60-101" /> |
+| `CacheSet` | outputs 与 objects 策略组合 | <SourceRef file="execution.py" lines="104-149" /> |
+| `CacheKeySetInputSignature` | 祖先、常量、slot 的完整签名 | <SourceRef file="comfy_execution/caching.py" lines="82-149" /> |
+| `BasicCache` | prompt key set、读写、清理 | <SourceRef file="comfy_execution/caching.py" lines="151-286" /> |
+| `HierarchicalCache` | expand 子图的父子生命周期 | <SourceRef file="comfy_execution/caching.py" lines="288-421" /> |
+| `LRUCache` | generation 近似 LRU | <SourceRef file="comfy_execution/caching.py" lines="430-502" /> |
+| `RAMPressureCache` | CPU tensor 估算与压力淘汰 | <SourceRef file="comfy_execution/caching.py" lines="522-602" /> |
+
+## 节点协议与扩展
+
+| 对象 | 源码 |
+|---|---|
+| V1 `CLIPTextEncode` 样例 | <SourceRef file="nodes.py" lines="56-77" /> |
+| 核心 `NODE_CLASS_MAPPINGS` | <SourceRef file="nodes.py" lines="2058-2140" /> |
+| 自定义模块 loader | <SourceRef file="nodes.py" lines="2236-2330" /> |
+| 自定义目录扫描 | <SourceRef file="nodes.py" lines="2332-2380" /> |
+| V3 `Schema` | <SourceRef file="comfy_api/latest/_io.py" lines="1643-1745" /> |
+| V3 `ComfyNode` / `NodeOutput` | <SourceRef file="comfy_api/latest/_io.py" lines="2233-2305" /> |
+| V3 完整小例子 | <SourceRef file="comfy_extras/nodes_color.py" lines="1-55" /> |
+
+## 模型装载
+
+| 阶段 | 源码 |
+|---|---|
+| safetensors / torch 文件读取 | <SourceRef file="comfy/utils.py" lines="122-200" /> |
+| checkpoint wrapper | <SourceRef file="comfy/sd.py" lines="1955-2021" /> |
+| state dict → MODEL/CLIP/VAE | <SourceRef file="comfy/sd.py" lines="2022-2122" /> |
+| key/shape → model config | <SourceRef file="comfy/model_detection.py" lines="1247-1331" /> |
+| diffusers UNet config | <SourceRef file="comfy/model_detection.py" lines="1332-1510" /> |
+| supported model registry | <SourceRef file="comfy/supported_models.py" lines="2418-2515" /> |
+
+## ModelPatcher 与内存
+
+| 对象 / 动作 | 源码 |
+|---|---|
+| `PromptModelTracker` | <SourceRef file="comfy/model_patcher.py" lines="50-96" /> |
+| `ModelPatcher` state | <SourceRef file="comfy/model_patcher.py" lines="340-429" /> |
+| clone | <SourceRef file="comfy/model_patcher.py" lines="430-504" /> |
+| add patches | <SourceRef file="comfy/model_patcher.py" lines="834-856" /> |
+| patch a weight | <SourceRef file="comfy/model_patcher.py" lines="891-920" /> |
+| classic load | <SourceRef file="comfy/model_patcher.py" lines="974-1104" /> |
+| patch / unpatch | <SourceRef file="comfy/model_patcher.py" lines="1105-1161" /> |
+| partial unload/load | <SourceRef file="comfy/model_patcher.py" lines="1163-1274" /> |
+| Dynamic Patcher | <SourceRef file="comfy/model_patcher.py" lines="1741-2118" /> |
+| `LoadedModel` | <SourceRef file="comfy/model_management.py" lines="733-824" /> |
+| `free_memory` | <SourceRef file="comfy/model_management.py" lines="855-900" /> |
+| `load_models_gpu` | <SourceRef file="comfy/model_management.py" lines="901-1016" /> |
+| dtype policy | <SourceRef file="comfy/model_management.py" lines="1098-1165" /> |
+
+## 采样
+
+| 阶段 | 源码 |
+|---|---|
+| KSampler 节点入口 | <SourceRef file="nodes.py" lines="1564-1587" /> |
+| noise 与 sample wrapper | <SourceRef file="comfy/sample.py" lines="1-80" /> |
+| conditioning batch | <SourceRef file="comfy/samplers.py" lines="208-608" /> |
+| CFG 公式入口 | <SourceRef file="comfy/samplers.py" lines="609-627" /> |
+| `CFGGuider` | <SourceRef file="comfy/samplers.py" lines="1188-1346" /> |
+| scheduler / sampler factory | <SourceRef file="comfy/samplers.py" lines="1378-1398" /> |
+| `KSampler` | <SourceRef file="comfy/samplers.py" lines="1399-1463" /> |
+
+## 文件、数据库与 Assets
+
+| 主题 | 源码 |
+|---|---|
+| annotated path 与 MIME 安全 | <SourceRef file="folder_paths.py" lines="257-369" /> |
+| upload / mask | <SourceRef file="server.py" lines="389-515" /> |
+| `/view` | <SourceRef file="server.py" lines="516-650" /> |
+| user profile / path | <SourceRef file="app/user_manager.py" lines="25-100" /> |
+| database setup | <SourceRef file="app/database/db.py" lines="65-190" /> |
+| Asset / Reference models | <SourceRef file="app/assets/database/models.py" lines="26-169" /> |
+| asset API | <SourceRef file="app/assets/api/routes.py" lines="208-827" /> |
+| background seeder | <SourceRef file="app/assets/seeder.py" lines="76-200" /> |
+
+## 按问题最快跳转
+
+```text
+Prompt 为什么被拒？              execution.py validate_inputs
+节点为什么不执行？              output roots → ExecutionList → cache
+为什么执行顺序和画布不同？       graph.py ux_friendly_pick_node
+为什么只重算了一半？            caching.py input signature
+为什么节点执行两次？            list mapping / pending resume / cache fingerprint
+模型为何不是按文件名识别？       model_detection.py
+LoRA 为什么不复制模型？          model_patcher.py clone + add_patches
+为什么 GPU 还有空间却 offload？   minimum inference memory + lowvram budget
+cfg=1 为什么更快？               samplers.py sampling_function
+文件为何强制下载？               dangerous content type / stored XSS
+重启后 history 为什么没了？      PromptQueue in-memory history
+```
